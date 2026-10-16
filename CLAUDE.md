@@ -68,7 +68,8 @@ dashboards) that anyone using that tool could reuse.
   one slash command per skill, injects the shared and `opencode.md` instructions
   through the model-step `context` hook, and runs the format, TDD, and rebase
   scripts. OpenCode cannot register agents, so scoped agents stay Claude-only.
-- `python3 -m unittest discover -s tests && python3 scripts/validate.py` before commit.
+- Install test dependencies with `python3 -m pip install -r actions/update-plugin/requirements.txt`.
+  Run `python3 -m unittest discover -s tests && python3 scripts/validate.py` before commit.
 - Public repo: no hostnames, IPs, or secret-manager item names.
 - Hook scripts fail open and keep state under `~/.claude/hooks/`, never in the plugin dir.
 - Ship it: push, then `claude plugin marketplace update cedricziel && claude plugin update toolkit@cedricziel`.
