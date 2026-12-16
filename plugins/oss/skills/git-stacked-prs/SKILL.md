@@ -41,10 +41,9 @@ GitHub recognizes a stack from branch-base targeting alone, so a stack built the
 
 Public preview since 2026-07-30, no waitlist, works on any repo. GitHub tracks the stack as a first-class `stack` object (stack icon + stack map in the merge box; `stack` fields on the GraphQL/REST APIs and webhooks).
 
-Setup (once):
+Check `gh stack --help` first. If unavailable, install the first-party extension once.
 
 ```bash
-gh --version                          # need >= 2.0
 gh extension install github/gh-stack
 ```
 
@@ -62,8 +61,11 @@ gh stack merge                # merge one, several, or the whole stack (bottom-u
 Adopt an **existing** manually-built stack (e.g. one created with `gh pr create --base <parent>`) without re-doing it:
 
 ```bash
-gh stack link                 # register the current branch chain as a tracked stack on GitHub
+gh stack link <bottom-pr-url> <next-pr-url> <top-pr-url>
 ```
+
+Pass existing PR URLs in bottom-to-top order. Branch arguments can push branches
+and create PRs. Linking alone leaves local tracking unchanged.
 
 What the native feature gives you over the manual path:
 
@@ -73,9 +75,56 @@ What the native feature gives you over the manual path:
 
 Limits: all branches must be in the **same repository** (no cross-fork stacks); not supported in GitHub Desktop; public preview, so surface details may shift. When any of these bite, drop to the native-git fallback below.
 
+### Check merge order and repair conflicts
+
+Record the current trunk SHA, native stack number, ordered PRs, bases and head
+SHAs from GitHub. Verify that every child contains its current parent. A clean
+diff against the adjacent branch can hide a conflict with trunk. A clean tip
+can also hide a conflict that an earlier layer encounters before the tip lands.
+
+When stacks touch the same code, compare permitted orders before merging.
+In a disposable clone, start at the pinned trunk and simulate each layer in
+order. For merge commits, merge each recorded head into the accumulated result
+with `git merge --no-ff --no-edit <head-sha>`. Stop at the first conflict.
+For a squash or rebase, reproduce that strategy instead. Prefer the order
+that keeps more reviewed heads intact when dependencies and release gates
+allow it. A local trial cannot clear a GitHub conflict or a missing check.
+
+For an existing remote stack, use a clean checkout with no unpublished work.
+Record recovery refs for the old tips and coordinate with anyone using those
+branches. These command templates were checked against CLI help. Run the
+write steps only when authorized.
+
+1. Run `gh stack checkout <stack-number>` and compare `gh stack view --json`
+   with the recorded membership. Stop on drift.
+2. **If rewriting is allowed**, run `gh stack rebase`. Resolve and stage each
+   conflict, then run `gh stack rebase --continue`. Use `gh stack rebase --abort`
+   to restore the stack if the resolution is uncertain. Avoid `gh stack sync`
+   when you need to inspect and test before publishing.
+3. **If published history must stay intact** and merge commits are allowed,
+   merge trunk into the first affected branch, then merge each updated parent
+   into its child. Leave earlier heads alone only if a fresh cumulative trial
+   passes. Check that each old head remains an ancestor of its replacement.
+4. Inspect each changed layer and the combined tree. Test the behavior shared
+   by both sides of the conflict, including paths that merged cleanly.
+   Recheck remote tips. For a rebase, `gh stack push` uses explicit per-branch
+   force-with-lease checks and atomic updates by default. Keep atomicity on.
+   For additive repairs use a normal atomic Git push with explicit refspecs.
+   If a lease fails, inspect the new commits before doing anything else.
+5. Refresh checks and approvals for changed heads. Verify required checks on
+   each PR even if a manually dispatched workflow passed on the same SHA.
+   Recheck unresolved threads and any project-specific evidence gates.
+
 ### Merging a registered stack — and the auto-merge gotcha
 
-Registering a stack **changes the merge contract**, so the classic finish moves don't apply:
+For a whole-stack merge, verify the top PR identifies the complete intended
+stack. A number is interpreted as a stack number first, then as a PR number.
+Selecting a lower PR merges only through that layer. Specify the approved
+method explicitly, for example `gh stack merge <stack-number> --merge --yes`
+for merge commits. Reconfirm the recorded heads, bases, readiness and branch
+deletion settings immediately beforehand. Afterward distinguish queued from
+merged and verify every intended layer on trunk. If someone merged a prefix,
+refresh membership and bases before repairing the remaining branches.
 
 - **Classic per-PR auto-merge is refused for stacked PRs.** `gh pr merge <pr> --auto` fails with `This pull request is part of a stack and must be merged using the asynchronous merge REST API`. Enabling GitHub's "auto-merge when green" toggle on a stacked PR is simply not available.
 - **`gh stack merge` is an immediate, atomic merge**, not a merge-when-ready. It merges everything up to the chosen PR into trunk in one all-or-nothing operation, evaluating branch protection/rules _at merge time_ — it does not wait for pending checks.
@@ -318,7 +367,7 @@ git push --force-with-lease origin <branch>
 
 ## After Squash-Merge (fallback manual cascade)
 
-> On a **`gh stack`-tracked** stack, skip this: GitHub auto-rebases the remaining branches and retargets the next PR to trunk when the bottom merges. Just `gh stack sync` (or `git fetch` + `git reset --hard origin/<branch>` per branch) to catch your local copies up. The steps below are the manual equivalent for an untracked stack.
+> For a registered stack, [check the remaining branches](#check-merge-order-and-repair-conflicts) on GitHub before syncing. The steps below apply to an untracked stack.
 
 The merged branch's local SHA won't match the squash commit on main, so a plain rebase would replay its commits as duplicates. Drop the merged layer explicitly with `--onto`:
 
@@ -380,15 +429,15 @@ git reset --hard <branch>@{1}      # restore the branch to its pre-rebase state
 
 ## Key Rules
 
-1. **Rebase, never merge** to sync child with parent. Merging creates tangled history.
+1. Choose the [repair strategy](#check-merge-order-and-repair-conflicts) before changing published history.
 2. **One author per stack.** Multiple authors → force-push collisions.
 3. **Each layer must compile and pass tests independently.**
 4. **After a squash-merge, always `rebase --onto` past the merged branch** — a plain rebase replays its commits as duplicates.
 5. **`--force-with-lease` not `--force`** — fails safely if someone else pushed.
 6. **`rerere.enabled = true` globally** — saves you from re-resolving the same conflicts on every rebase pass.
 7. **`rebase.updateRefs = true` globally** — without it, every rebase must remember the `--update-refs` flag or the stack's branch pointers fall behind.
-8. **Merge bottom-up.** Never merge a PR whose base is still a feature branch.
-9. **Run stack-wide rebases from the TOP branch** — `--update-refs` only moves pointers that lie between the rebased commits and the new base.
+8. **Merge bottom-up** for untracked PRs. For a registered stack use the authorized stack operation.
+9. **Run manual Git cascades from the top branch** — `--update-refs` only moves pointers that lie between the rebased commits and the new base.
 
 ---
 
