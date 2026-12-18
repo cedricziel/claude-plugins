@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.1](https://github.com/cedricziel/claude-plugins/compare/oss-v0.10.0...oss-v0.10.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **oss:** check cumulative stack conflicts before updating branches ([#103](https://github.com/cedricziel/claude-plugins/issues/103)) ([ac7eb32](https://github.com/cedricziel/claude-plugins/commit/ac7eb322892acc3dcb8be128f1c7df307543482f))
+
 ## [0.10.0](https://github.com/cedricziel/claude-plugins/compare/oss-v0.9.0...oss-v0.10.0) (2026-11-27)
 
 
