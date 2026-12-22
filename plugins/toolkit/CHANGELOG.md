@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.25.0](https://github.com/cedricziel/claude-plugins/compare/toolkit-v1.24.0...toolkit-v1.25.0) (2026-12-22)
+
+
+### Features
+
+* **updater:** configure public Codex plugins ([#82](https://github.com/cedricziel/claude-plugins/issues/82)) ([bc6cd3e](https://github.com/cedricziel/claude-plugins/commit/bc6cd3eacff296c813cc1e6ba664c70762cea6c2))
+
 ## [1.24.0](https://github.com/cedricziel/claude-plugins/compare/toolkit-v1.23.0...toolkit-v1.24.0) (2026-11-27)
 
 

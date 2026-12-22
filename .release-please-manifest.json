@@ -1,6 +1,6 @@
 {
   "plugins/common": "1.11.0",
-  "plugins/toolkit": "1.24.0",
-  "plugins/oss": "0.10.0",
+  "plugins/toolkit": "1.25.0",
+  "plugins/oss": "0.10.1",
   "plugins/skills": "0.5.0"
 }
